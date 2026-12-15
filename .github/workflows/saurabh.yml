@@ -1,4 +1,5 @@
-name: OIDC based pipeline 
+
+name: OIDC based pipeline
 
 on:
   push:
@@ -17,6 +18,9 @@ jobs:
     defaults:
       run:
         working-directory: ./root_module
+    permissions:
+      id-token: write
+      contents: read
 
     steps:
       - name: Checkout
@@ -28,7 +32,6 @@ jobs:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
@@ -43,27 +46,51 @@ jobs:
 
       - name: Terraform Plan
         run: |
-         terraform plan -out=tfplan
-         terraform show -no-color tfplan > tfplan.txt
+          terraform plan -out=tfplan
+          terraform show -no-color tfplan > tfplan.txt
 
       - name: artifact publish
         uses: actions/upload-artifact@v7
         with:
-           name: amar_artifact
-           path: |
+          name: amar_artifact
+          path: |
             ./root_module/tfplan
-             ./root_module/tfplan.txt
-
+            ./root_module/tfplan.txt
 
   job2:
-    needs: 
-    - job1
+    needs:
+      - job1
+    if: success()
+    name: Manual Approval
+    runs-on: ubuntu-latest
+
+    permissions:
+      issues: write
+      contents: read
+
+    steps:
+      - name: Request approval
+        uses: thomasvjoseph/manual-approval@v1.0.1
+        with:
+          INPUT_TITLE: "Manual Approval Request"
+          INPUT_BODY: "Please approve or reject by commenting 'yes' or 'no'."
+          INPUT_ASSIGNEES: "anandjangra0"
+          INPUT_MIN_APPROVERS: 1
+          INPUT_TIMEOUT: 10
+
+  job3:
+    needs:
+      - job2
     if: success()
     name: deployment
     runs-on: self-hosted
     defaults:
       run:
         working-directory: ./root_module
+
+    permissions:
+      id-token: write
+      contents: read
 
     steps:
       - name: Checkout
@@ -76,7 +103,6 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
         with:
@@ -85,31 +111,11 @@ jobs:
       - name: Terraform Init
         run: terraform init
 
-      - name: arifact download
+      - name: artifact download
         uses: actions/download-artifact@v8
         with:
-         name: amar_artifact
-         path: ./root_module
-
-      
-      - name: Request approval
-        uses: thomasvjoseph/manual-approval@v1.0.1
-        with:
-          INPUT_TITLE: "Manual Approval Request"
-          INPUT_BODY: "Please approve or reject by commenting 'yes' or 'no'."
-          INPUT_ASSIGNEES: "anandjangra0"
-          INPUT_MIN_APPROVERS: 1
-          INPUT_TIMEOUT: 10
+          name: amar_artifact
+          path: ./root_module
 
       - name: apply
         run: terraform apply -auto-approve tfplan
-          
-
-        
-             
-         
-         
-
-
-
-        
