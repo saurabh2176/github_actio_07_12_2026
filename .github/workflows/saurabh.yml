@@ -73,7 +73,7 @@ jobs:
         with:
           INPUT_TITLE: "Manual Approval Request"
           INPUT_BODY: "Please approve or reject by commenting 'yes' or 'no'."
-          INPUT_ASSIGNEES: "anandjangra0"
+          INPUT_ASSIGNEES: "mrsingh903-netizen"
           INPUT_MIN_APPROVERS: 1
           INPUT_TIMEOUT: 10
 
